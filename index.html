@@ -443,6 +443,8 @@
 <script>
 /* ---- Compatibilité anciens iPad (iOS 12+) ---- */
 (function(){
+  // Navigateur trop ancien (ex : iPad mini 1, iOS 9) → page cuisine simplifiée
+  try { new Function('var f = (a) => a; return `${f(1)}`;'); } catch (e) { location.replace('cuisine.html'); return; }
   var root = document.documentElement;
   if (typeof window.globalThis === 'undefined') window.globalThis = window;
   // Affiche les erreurs à l'écran (pratique pour dépanner sur l'iPad)
