@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="La Maison">
+<meta name="theme-color" content="#f6f1ea">
+<title>La Maison · Agenda de la famille</title>
+<style>
+  :root{
+    --bg:#f6f1ea; --card:#fffdf9; --ink:#2b2620; --muted:#8a8178; --line:#ece4d8;
+    --danger:#d9483b; --warn:#e0861a; --ok:#2f9e6e; --radius:18px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Rounded","Segoe UI",Roboto,sans-serif;
+    -webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+  body{padding:max(12px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom))}
+  button{font:inherit;color:inherit;cursor:pointer}
+
+  /* ---------- En-tête ---------- */
+  .top{display:flex;align-items:center;gap:16px;margin-bottom:12px;flex-wrap:wrap}
+  .clock{font-size:42px;font-weight:800;letter-spacing:-1.5px;font-variant-numeric:tabular-nums;line-height:1}
+  .today{color:var(--muted);font-size:15px;text-transform:capitalize;margin-top:2px}
+  .now{flex:1;display:flex;align-items:center;gap:10px;justify-content:center;min-width:220px}
+  .now .label{font-size:13px;color:var(--muted);text-align:right;line-height:1.2}
+  .now .avs{display:flex}
+  .now .avs .av{margin-left:-6px;border:3px solid var(--bg);width:40px;height:40px;font-size:21px}
+  .now .avs .av:first-child{margin-left:0}
+  .me{border:0;background:var(--card);border-radius:999px;padding:6px 14px 6px 6px;display:flex;align-items:center;gap:8px;
+      box-shadow:0 2px 10px rgba(80,60,30,.08);font-weight:600}
+
+  /* ---------- Mise en page ---------- */
+  .layout{display:grid;grid-template-columns:1fr 300px;gap:12px;align-items:start}
+  @media (max-width:960px){.layout{grid-template-columns:1fr}}
+  .card{background:var(--card);border-radius:var(--radius);padding:14px;
+        box-shadow:0 1px 0 rgba(0,0,0,.03),0 8px 24px rgba(80,60,30,.07)}
+  .side{display:grid;gap:12px}
+  @media (max-width:960px) and (min-width:640px){.side{grid-template-columns:1fr 1fr}}
+  h2,h3{margin:0}
+  .card h3{font-size:15px;display:flex;align-items:center;gap:8px;margin-bottom:10px}
+  .card h3 small{margin-left:auto;font-weight:500;color:var(--muted);font-size:12px}
+
+  /* ---------- Barre de semaine ---------- */
+  .weekbar{display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+  .weekbar h2{font-size:19px;margin-right:4px}
+  .nav{border:0;background:#f1ebe2;border-radius:12px;width:40px;height:40px;font-size:18px}
+  .nav.txt{width:auto;padding:0 12px;font-size:14px;font-weight:600}
+  .pill{font-size:12.5px;padding:5px 10px;border-radius:999px;background:#f1ebe2;color:var(--muted);font-weight:600}
+  .pill.kids{background:#e3f4ec;color:#1d7a58}
+  .spacer{flex:1}
+
+  /* ---------- Grille ---------- */
+  .grid{display:grid;gap:6px}
+  .grid.normal{grid-template-columns:104px repeat(7,minmax(0,1fr))}
+  .grid.trans{grid-template-columns:50px repeat(5,minmax(0,1fr));gap:5px}
+  .dayhead{text-align:center;font-size:13px;color:var(--muted);padding:5px 0;border-radius:12px;text-transform:capitalize}
+  .dayhead b{display:block;font-size:21px;color:var(--ink);line-height:1.1}
+  .dayhead.today{background:var(--ink);color:#d8d0c4}
+  .dayhead.today b{color:#fff}
+  .grid.trans .dayhead{display:flex;flex-direction:column;justify-content:center}
+  .who{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px}
+  .phead{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:600}
+  .av{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:18px;flex:none}
+
+  .cell{min-height:66px;border-radius:12px;border:2px solid transparent;padding:6px 7px;text-align:left;
+        font-size:12.5px;display:flex;flex-direction:column;gap:1px;background:#f3eee6;overflow:hidden;line-height:1.25}
+  .cell:active{transform:scale(.97)}
+  .cell.tcol{outline:2px solid rgba(43,38,32,.12);outline-offset:1px}
+  .cell.s-present{background:var(--soft);border-left:6px solid var(--c)}
+  .cell.s-present.ghost{opacity:.55}
+  .cell.s-maybe{background:repeating-linear-gradient(135deg,var(--soft) 0 7px,#fffdf9 7px 14px);border:2px dashed var(--c)}
+  .cell.s-planned{background:transparent;border:2px dashed #d6ccbe;color:var(--muted);align-items:center;justify-content:center;font-weight:600}
+  .cell.s-absent{background:#f2ede5;color:#c9bfb1;align-items:center;justify-content:center}
+  .cell.pending{border:2px dashed var(--warn);border-left:6px solid var(--c)}
+  .cell .lbl{font-weight:700;font-size:13.5px}
+  .cell .t{font-variant-numeric:tabular-nums;font-weight:600}
+  .cell .out{color:#9a5b4f;font-weight:500;font-size:11.5px}
+  .cell .badges{margin-top:auto;font-size:13px;letter-spacing:1px}
+  .grid.trans .cell{min-height:52px;font-size:11px;padding:4px 5px;align-items:center;text-align:center}
+  .grid.trans .cell.s-present{border-left-width:4px}
+  .grid.trans .cell .badges{font-size:11px;letter-spacing:0}
+  .foot{font-size:12px;color:var(--muted);display:flex;align-items:center;font-weight:600}
+  .foot.n{justify-content:center;font-size:15px;color:var(--ink)}
+  .legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:12px;font-size:12px;color:var(--muted)}
+  .legend span{display:inline-flex;align-items:center;gap:5px}
+  .sw{width:16px;height:12px;border-radius:4px;display:inline-block}
+
+  /* ---------- Cartes latérales ---------- */
+  .alert{display:flex;gap:10px;align-items:flex-start;padding:10px;border-radius:12px;margin-bottom:8px;font-size:13.5px;line-height:1.35}
+  .alert.danger{background:#fbe6e3}
+  .alert.warn{background:#fdf0dc}
+  .alert.info{background:#f1ebe2}
+  .alert.ok{background:#e3f4ec}
+  .alert .ic{font-size:18px;line-height:1}
+  .alert small{display:block;color:var(--muted);margin-top:2px}
+  .alert button{margin-left:auto;border:0;border-radius:10px;padding:6px 10px;background:var(--ink);color:#fff;font-size:12.5px;font-weight:600;flex:none}
+  .log{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
+  .log div{font-size:12.5px;color:var(--muted);margin-bottom:5px}
+  .log b{color:var(--ink)}
+
+  .keyrow{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+  .keyrow .kname{font-weight:700;font-size:13px;width:52px}
+  .kopt{border:2px solid transparent;background:none;padding:0;border-radius:50%;opacity:.35}
+  .kopt .av{width:30px;height:30px;font-size:16px}
+  .kopt.on{opacity:1;border-color:var(--ink)}
+  .nokey{font-size:12.5px;color:var(--muted);margin-top:4px}
+
+  .count{font-size:15px;line-height:1.4}
+  .count .big{font-size:34px;font-weight:800;letter-spacing:-1px;display:block;line-height:1.1}
+  .moons{font-size:26px;letter-spacing:2px;margin:4px 0}
+  .mrow{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+  .mrow:last-child{border-bottom:0}
+  .mrow .avs{display:flex;gap:2px}
+  .mrow .avs .av{width:26px;height:26px;font-size:14px}
+
+  /* ---------- Fenêtres ---------- */
+  dialog{border:0;border-radius:22px;padding:20px;width:min(440px,94vw);background:var(--card);color:var(--ink);
+         box-shadow:0 20px 60px rgba(40,30,20,.3)}
+  dialog::backdrop{background:rgba(40,30,20,.35);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+  dialog h3{font-size:19px;margin-bottom:14px;display:flex;align-items:center;gap:10px}
+  .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:14px}
+  .seg button{border:2px solid var(--line);background:#fff;border-radius:12px;padding:10px 4px;font-weight:600;font-size:14px}
+  .seg button.on{border-color:var(--ink);background:var(--ink);color:#fff}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+  .row label,.full{font-size:12.5px;color:var(--muted);font-weight:600;display:flex;flex-direction:column;gap:4px}
+  input[type=time],textarea{font:inherit;font-size:16px;border:2px solid var(--line);border-radius:12px;padding:9px;background:#fff;color:var(--ink);width:100%;-webkit-user-select:text;user-select:text}
+  textarea{min-height:60px;resize:vertical}
+  .hint{font-size:12px;color:var(--muted);margin:-4px 0 10px}
+  .toggles{display:grid;gap:6px;margin:6px 0 12px}
+  .tg{display:flex;align-items:center;gap:10px;font-size:14.5px;padding:8px 10px;border-radius:12px;background:#f6f1ea}
+  .tg input{width:20px;height:20px;accent-color:var(--ink)}
+  .meta{font-size:12px;color:var(--muted);margin:8px 0 0}
+  .actions{display:flex;gap:8px;margin-top:14px;align-items:center}
+  .actions .grow{flex:1}
+  .btn{border:0;border-radius:12px;padding:11px 16px;font-weight:700;font-size:14.5px;background:#f1ebe2}
+  .btn.primary{background:var(--ink);color:#fff}
+  .btn.link{background:none;color:var(--muted);padding:11px 4px;font-weight:600;font-size:13px}
+  .whogrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .whogrid button{border:2px solid var(--line);background:#fff;border-radius:16px;padding:12px 4px;display:flex;flex-direction:column;align-items:center;gap:6px;font-weight:600}
+  .whogrid .av{width:44px;height:44px;font-size:24px}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div>
+    <div class="clock" id="clock">--:--</div>
+    <div class="today" id="todayLabel"></div>
+  </div>
+  <div class="now">
+    <div class="label">À la maison<br>maintenant</div>
+    <div class="avs" id="nowHome"></div>
+  </div>
+  <button class="me" id="meBtn"></button>
+</header>
+
+<main class="layout">
+  <section class="card">
+    <div class="weekbar">
+      <button class="nav" id="prev" aria-label="Semaine précédente">‹</button>
+      <h2 id="weekTitle"></h2>
+      <button class="nav" id="next" aria-label="Semaine suivante">›</button>
+      <button class="nav txt" id="goToday">Aujourd'hui</button>
+      <span class="spacer"></span>
+      <span class="pill" id="weekType"></span>
+    </div>
+    <div class="grid" id="grid"></div>
+    <div class="legend">
+      <span><i class="sw" style="background:#dfe7f8;border-left:4px solid #3867d6"></i>Là</span>
+      <span><i class="sw" style="border:2px dashed #d6ccbe"></i>Prévu, pas confirmé</span>
+      <span><i class="sw" style="background:repeating-linear-gradient(135deg,#eee 0 3px,#fff 3px 6px);border:1px dashed #999"></i>Peut-être</span>
+      <span>↘ arrive · ↗ repart</span>
+      <span>🌙 dort ici</span>
+      <span>⏳ à valider</span>
+      <span>⚡ prévenu &lt; 24 h</span>
+      <span>💬 note</span>
+    </div>
+  </section>
+
+  <aside class="side">
+    <section class="card" id="alertsCard"></section>
+    <section class="card" id="keysCard"></section>
+    <section class="card" id="mateoCard"></section>
+    <section class="card" id="mealsCard"></section>
+  </aside>
+</main>
+
+<!-- Fenêtre d'édition d'une case -->
+<dialog id="editor">
+  <h3 id="edTitle"></h3>
+  <div class="seg" id="edStatus">
+    <button type="button" data-v="present">✅ Là</button>
+    <button type="button" data-v="maybe">🤔 Peut-être</button>
+    <button type="button" data-v="absent">✖️ Pas là</button>
+  </div>
+  <div id="edTimes">
+    <div class="row">
+      <label>Arrive à<input type="time" id="edFrom" step="900"></label>
+      <label>Repart à<input type="time" id="edTo" step="900"></label>
+    </div>
+    <p class="hint">Vide = toute la journée. Une arrivée annoncée moins de 24 h avant est marquée ⚡.</p>
+    <div class="row">
+      <label>Pas à la maison de<input type="time" id="edOutFrom" step="900"></label>
+      <label>jusqu'à<input type="time" id="edOutTo" step="900"></label>
+    </div>
+    <div class="toggles">
+      <label class="tg"><input type="checkbox" id="edNight">🌙 Dort à la maison</label>
+      <label class="tg"><input type="checkbox" id="edMeal">🍽 Dîne à la maison</label>
+      <label class="tg" id="edConfirmWrap"><input type="checkbox" id="edConfirmed">👍 Arrivée validée par Papa ou Marine</label>
+    </div>
+  </div>
+  <label class="full">Note<textarea id="edNote" placeholder="Ex : avec Léo pour le déjeuner, je prends le train de 13h…"></textarea></label>
+  <p class="meta" id="edMeta"></p>
+  <div class="actions">
+    <button class="btn link" id="edReset" type="button">Revenir au prévu</button>
+    <span class="grow"></span>
+    <button class="btn" id="edCancel" type="button">Annuler</button>
+    <button class="btn primary" id="edSave" type="button">Enregistrer</button>
+  </div>
+</dialog>
+
+<!-- Qui utilise cet appareil ? -->
+<dialog id="whoami">
+  <h3>Qui utilise cet appareil ?</h3>
+  <div class="whogrid" id="whoGrid"></div>
+  <p class="meta">Choisi une seule fois par téléphone. Sur l'iPad de la cuisine, prends « Écran cuisine ».</p>
+</dialog>
+
+<script type="module">
+/* =====================================================================
+   1. RÉGLAGES DE LA FAMILLE
+   ===================================================================== */
+const PEOPLE = [
+  { id:'papa',    name:'Papa',    emoji:'🧔', color:'#3867d6', adult:true },
+  { id:'marine',  name:'Marine',  emoji:'👩', color:'#d6457a', adult:true },
+  { id:'clement', name:'Clément', emoji:'🧑‍🎓', color:'#1f9d74', grand:true },
+  { id:'elisa',   name:'Élisa',   emoji:'👩‍🎓', color:'#e0861a', grand:true },
+  { id:'mateo',   name:'Matéo',   emoji:'🧒', color:'#8257d6', canOpen:false }, // ne compte pas comme « quelqu'un pour ouvrir »
+];
+const KITCHEN = { id:'cuisine', name:'Écran cuisine', emoji:'📺', color:'#2b2620', adult:true };
+const NB_KEYS = 3;
+// Un lundi d'une semaine « avec Clément & Élisa ». La garde alterne une semaine sur deux à partir de là.
+const ALTERNANCE_REF = '2026-11-30';
+
+/* =====================================================================
+   2. FIREBASE (optionnel)
+   Laisser null => les données restent dans ce navigateur (mode démo).
+   Coller ici la config de la console Firebase pour partager entre téléphones.
+   ===================================================================== */
+const FIREBASE_CONFIG = null;
+/* Exemple :
+const FIREBASE_CONFIG = {
+  apiKey: "…", authDomain: "…firebaseapp.com", projectId: "…",
+  storageBucket: "…", messagingSenderId: "…", appId: "…"
+};
+*/
+const FAMILY_DOC = 'familles/maison'; // un seul document Firestore pour toute la famille
+
+/* =====================================================================
+   3. OUTILS
+   ===================================================================== */
+const $ = s => document.querySelector(s);
+const pad = n => String(n).padStart(2,'0');
+const dkey = d => `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}`;
+const fromKey = k => new Date(+k.slice(0,4), +k.slice(4,6)-1, +k.slice(6,8));
+const addDays = (d,n) => { const x = new Date(d); x.setDate(x.getDate()+n); return x; };
+const startOfDay = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const mondayOf = d => addDays(startOfDay(d), -((d.getDay()+6)%7));
+const DAYS = ['lun','mar','mer','jeu','ven','sam','dim'];
+const dayShort = d => DAYS[(d.getDay()+6)%7];
+const hm = t => !t ? '' : t.endsWith(':00') ? t.slice(0,2).replace(/^0/,'')+'h' : t.replace(/^0/,'').replace(':','h');
+const nowHM = () => { const n = new Date(); return `${pad(n.getHours())}:${pad(n.getMinutes())}`; };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const byId = Object.fromEntries([...PEOPLE, KITCHEN].map(p => [p.id, p]));
+const soft = hex => { const n = parseInt(hex.slice(1),16); return `rgba(${n>>16},${(n>>8)&255},${n&255},.16)`; };
+const av = p => `<span class="av" style="background:${soft(p.color)}">${p.emoji}</span>`;
+const store = { get(k){ try{ return localStorage.getItem(k); }catch{ return null; } },
+                set(k,v){ try{ localStorage.setItem(k,v); }catch{} } };
+const relTime = t => { const m = Math.round((Date.now()-t)/60000);
+  if (m < 1) return "à l'instant"; if (m < 60) return `il y a ${m} min`;
+  const h = Math.round(m/60); if (h < 24) return `il y a ${h} h`; return `il y a ${Math.round(h/24)} j`; };
+const dateTxt = d => `${dayShort(d)}. ${d.getDate()}`;
+const dayLabel = d => { const t = startOfDay(new Date()); const diff = Math.round((startOfDay(d)-t)/864e5);
+  return diff===0 ? "aujourd'hui" : diff===1 ? 'demain' : `${dayShort(d)}. ${d.getDate()}`; };
+
+/* =====================================================================
+   4. ÉTAT + STOCKAGE
+   presence[AAAAMMJJ][personne] = { status, from, to, outFrom, outTo, night, meal, confirmed, note, by, at }
+   ===================================================================== */
+let state = { presence:{}, keys:['papa','marine','elisa'], log:[] };
+let me = store.get('me');
+let backend;
+
+const localBackend = {
+  async init(){
+    const raw = store.get('maison-state');
+    if (raw) { try { state = JSON.parse(raw); } catch {} } else { seedDemo(); this.persist(); }
+  },
+  persist(){ store.set('maison-state', JSON.stringify(state)); },
+  setEntry(){ this.persist(); }, setField(){ this.persist(); },
+};
+
+async function firebaseBackend(){
+  const V = '10.12.2';
+  const { initializeApp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
+  const { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, deleteField } =
+    await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
+  const db = getFirestore(initializeApp(FIREBASE_CONFIG));
+  const ref = doc(db, ...FAMILY_DOC.split('/'));
+  return {
+    async init(){
+      const snap = await getDoc(ref);
+      if (!snap.exists()) await setDoc(ref, state);
+      onSnapshot(ref, s => { if (s.exists()) { state = { ...state, ...s.data() }; render(); } }); // temps réel
+    },
+    setEntry(pid, k, entry){ updateDoc(ref, { [`presence.${k}.${pid}`]: entry ?? deleteField() }); },
+    setField(field, value){ updateDoc(ref, { [field]: value }); },
+  };
+}
+
+function setEntry(pid, k, entry){
+  state.presence[k] ??= {};
+  if (entry) state.presence[k][pid] = entry; else delete state.presence[k][pid];
+  backend.setEntry(pid, k, entry);
+}
+function addLog(txt){
+  state.log = [{ at:Date.now(), by:me, txt }, ...(state.log||[])].slice(0,15);
+  backend.setField('log', state.log);
+}
+
+/* =====================================================================
+   5. RÈGLES MÉTIER
+   ===================================================================== */
+function isKidsWeek(d){
+  const w = Math.round((mondayOf(d) - mondayOf(fromKey(ALTERNANCE_REF.replaceAll('-','')))) / (7*864e5));
+  return ((w % 2) + 2) % 2 === 0;
+}
+function getEntry(pid, d){
+  const e = state.presence[dkey(d)]?.[pid];
+  if (e) return { ...e, explicit:true };
+  const p = byId[pid];
+  if (!p.grand) return { status:'present', night:true, meal:true, explicit:false };     // parents + Matéo : là par défaut
+  return { status: isKidsWeek(d) ? 'planned' : 'absent', explicit:false };              // grands : selon l'alternance
+}
+function isHomeAt(pid, d, T){
+  const e = getEntry(pid, d);
+  if (e.status !== 'present') return false;
+  if (e.from && T < e.from) return false;
+  if (e.to && T >= e.to) return false;
+  if (e.outFrom && e.outTo && T >= e.outFrom && T < e.outTo) return false;
+  return true;
+}
+const needsConfirm = (p, e) => p.grand && e.explicit && e.status === 'present' && !e.confirmed;
+function isLastMinute(e, d){
+  if (!e.at || !e.from) return false;
+  const [h,m] = e.from.split(':').map(Number);
+  const arr = new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m).getTime();
+  return arr > e.at && arr - e.at < 24*3600e3;
+}
+const hasKey = pid => state.keys.includes(pid);
+const dinesAt = (p, d) => { const e = getEntry(p.id, d); return e.status === 'present' && e.meal !== false && (!e.to || e.to >= '20:00'); };
+const meIsAdult = () => !!byId[me]?.adult;
+
+function computeAlerts(){
+  const out = [], today = startOfDay(new Date()), now = nowHM();
+  for (let i = 0; i < 7; i++){
+    const d = addDays(today, i);
+    for (const p of PEOPLE){
+      const e = getEntry(p.id, d);
+      if (e.status === 'present' && e.explicit && e.from && !(i === 0 && e.from < now)){
+        const someone = PEOPLE.some(q => q.id !== p.id && q.canOpen !== false && isHomeAt(q.id, d, e.from));
+        if (!someone && !hasKey(p.id))
+          out.push({ lvl:'danger', ic:'🔐', txt:`<b>${dayLabel(d)} ${hm(e.from)}</b> : ${p.name} arrive, personne à la maison et pas de clé.`,
+                     sub:'Décaler l\'heure ou lui laisser une clé.', pid:p.id, k:dkey(d) });
+      }
+      if (needsConfirm(p, e) && !(i === 0 && e.from && e.from < now))
+        out.push({ lvl:'warn', ic:'⏳', txt:`${p.name} vient <b>${dayLabel(d)}</b>${e.from ? ' à '+hm(e.from) : ''}${isLastMinute(e,d)?' ⚡':''}`,
+                   sub:'En attente de validation par Papa ou Marine', pid:p.id, k:dkey(d), confirm:true });
+      if (p.grand && e.status === 'planned' && i <= 2)
+        out.push({ lvl:'info', ic:'❔', txt:`${p.name} : prévu ${dayLabel(d)}, pas encore confirmé`, pid:p.id, k:dkey(d) });
+    }
+  }
+  return out;
+}
+
+/* =====================================================================
+   6. AFFICHAGE
+   ===================================================================== */
+let weekOffset = 0;
+
+function cell(p, d, compact){
+  const e = getEntry(p.id, d), k = dkey(d), pend = needsConfirm(p, e), last = isLastMinute(e, d);
+  const cls = `cell s-${e.status}${e.explicit?'':' ghost'}${pend?' pending':''}${k===dkey(new Date())?' tcol':''}`;
+  let main = '';
+  if (e.status === 'present'){
+    const parts = [];
+    if (e.from) parts.push(`<span class="t">↘ ${hm(e.from)}</span>`);
+    if (e.to)   parts.push(`<span class="t">↗ ${hm(e.to)}</span>`);
+    main = parts.join('') || `<span class="lbl">${compact ? '✓' : 'Là'}</span>`;
+    if (e.outFrom && e.outTo) main += compact ? '<span class="out">🚪</span>' : `<span class="out">🚪 ${hm(e.outFrom)}–${hm(e.outTo)}</span>`;
+  } else if (e.status === 'maybe'){
+    main = `<span class="lbl">?</span>${e.from ? `<span class="t">↘ ${hm(e.from)}</span>` : ''}`;
+  } else if (e.status === 'planned'){
+    main = compact ? '?' : 'prévu ?';
+  } else main = '—';
+  const b = (e.status==='present' && e.night ? '🌙' : '') + (pend ? '⏳' : '') + (last ? '⚡' : '') + (e.note ? '💬' : '');
+  return `<button class="${cls}" style="--c:${p.color};--soft:${soft(p.color)}" data-p="${p.id}" data-d="${k}"
+           aria-label="${p.name} ${dayLabel(d)}">${main}${b ? `<span class="badges">${b}</span>` : ''}</button>`;
+}
+
+function renderGrid(){
+  const mon = addDays(mondayOf(new Date()), weekOffset*7);
+  const days = [...Array(7)].map((_,i) => addDays(mon, i));
+  const tk = dkey(new Date());
+  const compact = innerWidth < 640;
+  const g = $('#grid');
+  g.className = 'grid ' + (compact ? 'trans' : 'normal');
+  const head = d => `<div class="dayhead ${dkey(d)===tk?'today':''}">${dayShort(d)}<b>${d.getDate()}</b></div>`;
+  let h = '';
+  if (!compact){
+    h += '<div></div>' + days.map(head).join('');
+    for (const p of PEOPLE) h += `<div class="who">${av(p)}<span>${p.name}</span></div>` + days.map(d => cell(p, d)).join('');
+    h += '<div class="foot">🍽 Le soir</div>' + days.map(d => `<div class="foot n">${PEOPLE.filter(p => dinesAt(p,d)).length}</div>`).join('');
+  } else {
+    h += '<div></div>' + PEOPLE.map(p => `<div class="phead">${av(p)}${p.name}</div>`).join('');
+    for (const d of days) h += head(d) + PEOPLE.map(p => cell(p, d, true)).join('');
+  }
+  g.innerHTML = h;
+
+  const end = days[6];
+  const fmt = d => d.toLocaleDateString('fr-FR', { day:'numeric', month:'short' });
+  $('#weekTitle').textContent = `${fmt(mon)} – ${fmt(end)}`;
+  const kids = isKidsWeek(mon);
+  $('#weekType').className = 'pill' + (kids ? ' kids' : '');
+  $('#weekType').textContent = kids ? '🏠 Semaine prévue avec Clément & Élisa' : 'Semaine chez leur mère';
+}
+
+function renderHeader(){
+  const n = new Date();
+  $('#clock').textContent = `${pad(n.getHours())}:${pad(n.getMinutes())}`;
+  $('#todayLabel').textContent = n.toLocaleDateString('fr-FR', { weekday:'long', day:'numeric', month:'long' });
+  const home = PEOPLE.filter(p => isHomeAt(p.id, n, nowHM()));
+  $('#nowHome').innerHTML = home.length ? home.map(av).join('') : '<span style="color:var(--muted)">Personne</span>';
+  const m = byId[me];
+  $('#meBtn').innerHTML = m ? `${av(m)}${m.name}` : '👤 Qui es-tu ?';
+}
+
+function renderAlerts(){
+  const list = computeAlerts();
+  let h = `<h3>📣 À savoir <small>7 prochains jours</small></h3>`;
+  h += list.length ? list.map(a => `
+    <div class="alert ${a.lvl}"><span class="ic">${a.ic}</span>
+      <div>${a.txt}${a.sub ? `<small>${a.sub}</small>` : ''}</div>
+      ${a.confirm && meIsAdult() ? `<button data-confirm="${a.pid}|${a.k}">Valider</button>`
+                                 : `<button data-open="${a.pid}|${a.k}" style="background:#fff;color:var(--ink)">Voir</button>`}
+    </div>`).join('')
+  : `<div class="alert ok"><span class="ic">✅</span><div>Rien à signaler, tout le monde sait qui vient.</div></div>`;
+  const log = (state.log || []).slice(0,4);
+  if (log.length) h += `<div class="log">${log.map(l => `<div><b>${esc(l.txt)}</b> · par ${esc(byId[l.by]?.name || '?')}, ${relTime(l.at)}</div>`).join('')}</div>`;
+  $('#alertsCard').innerHTML = h;
+}
+
+function renderKeys(){
+  let h = `<h3>🔑 Les clés <small>3 jeux pour 5</small></h3>`;
+  for (let i = 0; i < NB_KEYS; i++){
+    h += `<div class="keyrow"><span class="kname">Clé ${i+1}</span>` +
+      [...PEOPLE.filter(p => p.canOpen !== false), { id:'hook', name:'Sur le crochet', emoji:'🪝', color:'#8a8178' }]
+        .map(p => `<button class="kopt ${state.keys[i]===p.id?'on':''}" data-key="${i}|${p.id}" title="${p.name}">${av(p)}</button>`).join('')
+      + `</div>`;
+  }
+  const without = PEOPLE.filter(p => p.canOpen !== false && !hasKey(p.id)).map(p => p.name);
+  h += `<div class="nokey">Sans clé : <b>${without.join(', ') || 'personne'}</b></div>`;
+  $('#keysCard').innerHTML = h;
+}
+
+function renderMateo(){
+  const today = startOfDay(new Date());
+  const grands = PEOPLE.filter(p => p.grand);
+  let h = `<h3>🧒 Le coin de Matéo</h3>`;
+  for (let i = 0; i < 30; i++){
+    const d = addDays(today, i);
+    const here = grands.filter(p => { const e = getEntry(p.id, d); return e.explicit && e.status === 'present'; });
+    if (here.length){
+      const names = here.map(p => p.name).join(' et ');
+      h += i === 0
+        ? `<div class="count"><span class="moons">🎉</span><br>${names} ${here.length>1?'sont':'est'} là aujourd'hui !</div>`
+        : `<div class="count">Encore <span class="moons">${i <= 7 ? '🌙'.repeat(i) : i+' dodos'}</span><br>avant de voir <b>${names}</b></div>`;
+      $('#mateoCard').innerHTML = h; return;
+    }
+  }
+  $('#mateoCard').innerHTML = h + `<div class="count">Pas encore de date confirmée pour Clément et Élisa.</div>`;
+}
+
+function renderMeals(){
+  const today = startOfDay(new Date());
+  let h = `<h3>🍽 À table le soir</h3>`;
+  for (const [lbl, d] of [["Ce soir", today], ["Demain", addDays(today,1)]]){
+    const yes = PEOPLE.filter(p => dinesAt(p, d));
+    const maybe = PEOPLE.filter(p => getEntry(p.id, d).status === 'maybe');
+    h += `<div class="mrow"><span><b>${lbl}</b> · ${yes.length} couverts${maybe.length ? ` <span style="color:var(--muted)">(+${maybe.length} ?)</span>` : ''}</span>
+          <span class="avs">${yes.map(av).join('')}</span></div>`;
+  }
+  $('#mealsCard').innerHTML = h;
+}
+
+function render(){ renderHeader(); renderGrid(); renderAlerts(); renderKeys(); renderMateo(); renderMeals(); }
+
+/* =====================================================================
+   7. ÉDITION
+   ===================================================================== */
+let edit = null;
+function openEditor(pid, k){
+  if (!me) { askWho(); return; }
+  const p = byId[pid], d = fromKey(k), e = getEntry(pid, d);
+  edit = { pid, k, status: e.status === 'planned' ? 'present' : e.status, prev: e };
+  $('#edTitle').innerHTML = `${av(p)} ${p.name} · ${d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})}`;
+  $('#edFrom').value = e.from || ''; $('#edTo').value = e.to || '';
+  $('#edOutFrom').value = e.outFrom || ''; $('#edOutTo').value = e.outTo || '';
+  $('#edNight').checked = e.explicit ? !!e.night : true;
+  $('#edMeal').checked = e.meal !== false;
+  $('#edConfirmed').checked = !!e.confirmed;
+  $('#edConfirmWrap').style.display = p.grand ? '' : 'none';
+  $('#edConfirmed').disabled = !meIsAdult();
+  $('#edNote').value = e.note || '';
+  $('#edMeta').textContent = e.explicit && e.by ? `Modifié par ${byId[e.by]?.name || '?'} ${relTime(e.at)}` : 'Pas encore renseigné.';
+  syncSeg();
+  $('#editor').showModal();
+}
+function syncSeg(){
+  document.querySelectorAll('#edStatus button').forEach(b => b.classList.toggle('on', b.dataset.v === edit.status));
+  $('#edTimes').style.display = edit.status === 'absent' ? 'none' : '';
+}
+$('#edStatus').addEventListener('click', ev => { const b = ev.target.closest('button'); if (b) { edit.status = b.dataset.v; syncSeg(); } });
+$('#edCancel').onclick = () => $('#editor').close();
+$('#edReset').onclick = () => { setEntry(edit.pid, edit.k, null); addLog(`${byId[edit.pid].name} ${dateTxt(fromKey(edit.k))} → remis à « prévu »`); $('#editor').close(); render(); };
+$('#edSave').onclick = () => {
+  const p = byId[edit.pid], d = fromKey(edit.k);
+  const entry = { status: edit.status, by: me, at: Date.now() };
+  if (edit.status !== 'absent'){
+    for (const [f, id] of [['from','#edFrom'],['to','#edTo'],['outFrom','#edOutFrom'],['outTo','#edOutTo']]) if ($(id).value) entry[f] = $(id).value;
+    entry.night = $('#edNight').checked;
+    entry.meal = $('#edMeal').checked;
+  }
+  if (p.grand){
+    // Si un grand change son heure d'arrivée, la validation doit être redonnée.
+    const changed = edit.prev.from !== entry.from || edit.prev.status !== entry.status;
+    entry.confirmed = meIsAdult() ? $('#edConfirmed').checked : (!changed && !!edit.prev.confirmed);
+  }
+  const note = $('#edNote').value.trim(); if (note) entry.note = note;
+  setEntry(edit.pid, edit.k, entry);
+  const what = entry.status === 'absent' ? 'pas là' : entry.status === 'maybe' ? 'peut-être' : (entry.from ? `arrivée ${hm(entry.from)}` : 'là');
+  addLog(`${p.name} ${dateTxt(d)} → ${what}`);
+  $('#editor').close(); render();
+};
+
+/* Qui es-tu ? */
+function askWho(){
+  $('#whoGrid').innerHTML = [...PEOPLE, KITCHEN].map(p => `<button data-me="${p.id}">${av(p)}${p.name}</button>`).join('');
+  $('#whoami').showModal();
+}
+$('#whoGrid').addEventListener('click', ev => { const b = ev.target.closest('[data-me]'); if (!b) return;
+  me = b.dataset.me; store.set('me', me); $('#whoami').close(); render(); });
+$('#meBtn').onclick = askWho;
+
+/* Clics globaux */
+document.addEventListener('click', ev => {
+  const c = ev.target.closest('.cell'); if (c) return openEditor(c.dataset.p, c.dataset.d);
+  const o = ev.target.closest('[data-open]'); if (o) { const [p,k] = o.dataset.open.split('|'); return openEditor(p, k); }
+  const v = ev.target.closest('[data-confirm]');
+  if (v){ const [pid,k] = v.dataset.confirm.split('|'); const e = state.presence[k][pid];
+    setEntry(pid, k, { ...e, confirmed:true }); addLog(`✅ Venue de ${byId[pid].name} ${dateTxt(fromKey(k))} validée`); return render(); }
+  const kb = ev.target.closest('[data-key]');
+  if (kb){ const [i,pid] = kb.dataset.key.split('|'); state.keys[+i] = pid; backend.setField('keys', state.keys);
+    addLog(`🔑 Clé ${+i+1} → ${pid==='hook' ? 'sur le crochet' : byId[pid].name}`); render(); }
+});
+$('#prev').onclick = () => { weekOffset--; renderGrid(); };
+$('#next').onclick = () => { weekOffset++; renderGrid(); };
+$('#goToday').onclick = () => { weekOffset = 0; renderGrid(); };
+let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(renderGrid, 150); });
+
+/* Garder l'écran allumé sur l'iPad (Safari 16.4+) */
+let lock = null;
+async function keepAwake(){ try { if (!lock && navigator.wakeLock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => lock = null); } } catch {} }
+document.addEventListener('click', keepAwake);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { keepAwake(); render(); } });
+
+/* =====================================================================
+   8. DONNÉES DE DÉMO (seulement en mode local, au premier lancement)
+   ===================================================================== */
+function seedDemo(){
+  const t = startOfDay(new Date()), k = n => dkey(addDays(t, n)), ago = h => Date.now() - h*3600e3;
+  const P = state.presence;
+  P[k(1)] = {
+    clement: { status:'present', from:'14:00', night:true, meal:true, confirmed:false, by:'clement', at:ago(2), note:'Train de 13h, je passe déposer mon linge 😅' },
+    elisa:   { status:'present', from:'18:30', to:'22:30', night:false, meal:true, confirmed:true, by:'elisa', at:ago(30), note:'Dîner avec Léo' },
+    papa:    { status:'present', outFrom:'13:30', outTo:'15:30', night:true, meal:true, by:'papa', at:ago(5), note:'Courses + marché' },
+    marine:  { status:'present', outFrom:'13:30', outTo:'15:30', night:true, meal:true, by:'marine', at:ago(5) },
+    mateo:   { status:'present', outFrom:'13:30', outTo:'15:30', night:true, meal:true, by:'marine', at:ago(5) },
+  };
+  P[k(2)] = { clement: { status:'absent', by:'clement', at:ago(2), note:'Révisions chez maman' } };
+  P[k(4)] = { elisa: { status:'maybe', from:'19:00', by:'elisa', at:ago(20), note:'Je confirme mercredi' } };
+  state.log = [
+    { at:ago(2),  by:'clement', txt:`Clément ${dateTxt(addDays(t,1))} → arrivée 14h` },
+    { at:ago(5),  by:'papa',    txt:`Papa ${dateTxt(addDays(t,1))} → sorti 13h30–15h30` },
+    { at:ago(30), by:'marine',  txt:`✅ Venue d'Élisa ${dateTxt(addDays(t,1))} validée` },
+  ];
+}
+
+/* =====================================================================
+   9. DÉMARRAGE
+   ===================================================================== */
+backend = FIREBASE_CONFIG ? await firebaseBackend() : localBackend;
+await backend.init();
+render();
+if (!me) askWho();
+setInterval(() => { renderHeader(); renderAlerts(); }, 30_000);
+</script>
+</body>
+</html>
