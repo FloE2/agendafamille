@@ -1,0 +1,36 @@
+rules_version = '2';
+
+// Agenda « La Maison » : seuls les appareils qui ont tapé le bon code famille
+// peuvent lire et écrire. Le code n'est écrit QUE ici, dans Firebase,
+// jamais dans le fichier publié sur GitHub.
+//
+// 👉 Remplace  mon-code-famille  par votre code, EN MINUSCULES
+//    (ex : "pizza-lion-ours-2026"). Garde les guillemets.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function estDeLaFamille() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/familles/maison/membres/$(request.auth.uid));
+    }
+
+    // Les données de la famille
+    match /familles/maison {
+      allow read, write: if estDeLaFamille();
+
+      // Un appareil s'inscrit une seule fois, avec le bon code
+      match /membres/{uid} {
+        allow read: if request.auth != null && request.auth.uid == uid;
+        allow create: if request.auth != null && request.auth.uid == uid
+                      && request.resource.data.keys().hasOnly(['code', 'at'])
+                      && request.resource.data.code == "mon-code-famille";
+      }
+    }
+
+    // Tout le reste est interdit
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
